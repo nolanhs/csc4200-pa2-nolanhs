@@ -32,19 +32,68 @@ PEER_FIN_WAIT = 10.0
 IDLE_TIMEOUT = 30.0
 
 
+#def checksum(data):
+#    """RFC 1071 Internet checksum of `data` (bytes): the one's complement of the
+#    one's-complement sum of its 16-bit big-endian words, padding an odd byte with 0.
+#    Chapter 5, Section 5.3.2 works one by hand."""
+#    # TODO
+#    raise NotImplementedError
+
 def checksum(data):
     """RFC 1071 Internet checksum of `data` (bytes): the one's complement of the
     one's-complement sum of its 16-bit big-endian words, padding an odd byte with 0.
     Chapter 5, Section 5.3.2 works one by hand."""
     # TODO
-    raise NotImplementedError
+    if len(data) % 2:
+        data += b"\x00"
 
+    total = 0
+
+    for i in range(0, len(data), 2):
+        total += (data[i] << 8) | data[i + 1]
+
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+
+    return (~total) & 0xFFFF
+
+
+#def encode(flags, seq, ack, payload=b""):
+#    """Return one complete segment: the 16-byte header (CHECKSUM computed over the
+#    header with CHECKSUM zero, plus the payload) followed by the payload."""
+#    # TODO
+#    raise NotImplementedError
 
 def encode(flags, seq, ack, payload=b""):
     """Return one complete segment: the 16-byte header (CHECKSUM computed over the
     header with CHECKSUM zero, plus the payload) followed by the payload."""
     # TODO
-    raise NotImplementedError
+    if len(payload) > MAX_PAYLOAD:
+        raise ValueError("payload exceeds maximum size")
+
+    header = HEADER.pack(
+        VERSION,
+        flags,
+        0,
+        seq,
+        ack,
+        len(payload),
+        0
+    )
+
+    segment_checksum = checksum(header + payload)
+
+    header = HEADER.pack(
+        VERSION,
+        flags,
+        0,
+        seq,
+        ack,
+        len(payload),
+        segment_checksum
+    )
+
+    return header + payload
 
 
 class Invalid(Exception):
@@ -55,9 +104,35 @@ class Invalid(Exception):
         self.reason = reason
 
 
+#def decode(datagram):
+#    """Return (flags, seq, ack, payload) for a valid segment. Otherwise raise
+#    Invalid with the reason, applying the checks of Specification Section 6.1
+#    in that order."""
+#    # TODO
+#    raise NotImplementedError
+
 def decode(datagram):
     """Return (flags, seq, ack, payload) for a valid segment. Otherwise raise
     Invalid with the reason, applying the checks of Specification Section 6.1
     in that order."""
     # TODO
-    raise NotImplementedError
+    if len(datagram) < HEADER_SIZE:
+        raise Invalid("short")
+
+    if checksum(datagram) != 0:
+        raise Invalid("checksum")
+
+    version, flags, reserved, seq, ack, length, received_checksum = (
+        HEADER.unpack_from(datagram)
+    )
+
+    payload = datagram[HEADER_SIZE:]
+
+    if (
+        version != VERSION
+        or length > MAX_PAYLOAD
+        or length != len(payload)
+    ):
+        raise Invalid("header")
+
+    return flags, seq, ack, payload
