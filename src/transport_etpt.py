@@ -40,6 +40,216 @@ class TransportError(ConnectionError):
     received for IDLE_TIMEOUT."""
 
 
+# ADDED
+class Connection:
+    def __init__(self, sock, peer=None):
+        self.sock = sock
+        self.peer = peer
+        self.window = _WINDOW
+
+        self.base = 1
+        self.snd_next = 1
+        self.rcv_next = 1
+
+        self.pending = {}
+        self.buffer = bytearray()
+
+        self.rto = etpt.INIT_RTO
+        self.srtt = None
+        self.rttvar = None
+        self.timer = None
+        self.retries = 0
+
+        self.peer_fin = False
+        self.closed = False
+        self.last_received = time.monotonic()
+
+        self.counters = {
+            "segments_sent": 0,
+            "retransmissions": 0,
+            "timeouts": 0,
+            "acks_sent": 0,
+            "rtt_samples": 0,
+            "segments_received": 0,
+            "duplicates": 0,
+            "out_of_order": 0,
+            "checksum_failures": 0,
+            "invalid": 0
+        }
+
+
+def send_segment(conn, flags, payload=b""):
+    seq = conn.snd_next
+    ack = conn.rcv_next if flags & etpt.ACK else 0
+
+    conn.sock.sendto(
+        etpt.encode(flags, seq, ack, payload),
+        conn.peer
+    )
+
+    now = time.monotonic()
+
+    conn.pending[seq] = [flags, payload, now, False]
+    conn.snd_next += 1
+    conn.counters["segments_sent"] += 1
+
+    if conn.timer is None:
+        conn.timer = now + conn.rto
+
+
+def send_ack(conn):
+    conn.sock.sendto(
+        etpt.encode(etpt.ACK, conn.snd_next, conn.rcv_next),
+        conn.peer
+    )
+
+    conn.counters["acks_sent"] += 1
+
+
+def decode_segment(conn, datagram):
+    try:
+        return etpt.decode(datagram)
+
+    except etpt.Invalid as error:
+        if error.reason == "checksum":
+            conn.counters["checksum_failures"] += 1
+        else:
+            conn.counters["invalid"] += 1
+
+        return None
+
+
+def process_event(conn, deadline=None):
+    now = time.monotonic()
+
+    # Handle retransmission timeout.
+    if conn.timer is not None and now >= conn.timer:
+        conn.counters["timeouts"] += 1
+
+        if conn.retries >= etpt.MAX_RETRIES:
+            raise TransportError("maximum retries exceeded")
+
+        conn.retries += 1
+
+        for seq in sorted(conn.pending):
+            segment = conn.pending[seq]
+            flags, payload = segment[0], segment[1]
+
+            ack = conn.rcv_next if flags & etpt.ACK else 0
+
+            conn.sock.sendto(
+                etpt.encode(flags, seq, ack, payload),
+                conn.peer
+            )
+
+            segment[3] = True
+
+            conn.counters["segments_sent"] += 1
+            conn.counters["retransmissions"] += 1
+
+        conn.rto = min(conn.rto * 2, etpt.MAX_RTO)
+        conn.timer = time.monotonic() + conn.rto
+
+        return
+
+    # Wait for a packet or the next timer.
+    deadlines = []
+
+    if conn.timer is not None:
+        deadlines.append(conn.timer)
+
+    if deadline is not None:
+        deadlines.append(deadline)
+
+    if deadlines:
+        remaining = min(deadlines) - now
+
+        if remaining <= 0:
+            return
+
+        conn.sock.settimeout(remaining)
+    else:
+        conn.sock.settimeout(None)
+
+    try:
+        datagram, address = conn.sock.recvfrom(65536)
+    except socket.timeout:
+        return
+
+    decoded = decode_segment(conn, datagram)
+
+    if decoded is None or address != conn.peer:
+        return
+
+    conn.last_received = time.monotonic()
+
+    flags, seq, ack, payload = decoded
+
+    # Process cumulative acknowledgments.
+    if flags & etpt.ACK and conn.base < ack <= conn.snd_next:
+        segment = conn.pending[ack - 1]
+
+        # Only measure RTT for segments that were not retransmitted.
+        if not segment[3]:
+            sample = time.monotonic() - segment[2]
+
+            if conn.srtt is None:
+                conn.srtt = sample
+                conn.rttvar = sample / 2
+            else:
+                conn.rttvar = (
+                    (1 - etpt.BETA) * conn.rttvar
+                    + etpt.BETA * abs(conn.srtt - sample)
+                )
+
+                conn.srtt = (
+                    (1 - etpt.ALPHA) * conn.srtt
+                    + etpt.ALPHA * sample
+                )
+
+            conn.rto = max(
+                etpt.MIN_RTO,
+                min(
+                    etpt.MAX_RTO,
+                    conn.srtt + etpt.K * conn.rttvar
+                )
+            )
+
+            conn.counters["rtt_samples"] += 1
+
+        for number in list(conn.pending):
+            if number < ack:
+                del conn.pending[number]
+
+        conn.base = ack
+        conn.retries = 0
+
+        if conn.pending:
+            conn.timer = time.monotonic() + conn.rto
+        else:
+            conn.timer = None
+
+    # Process SYN, data and FIN segments.
+    if flags & (etpt.SYN | etpt.FIN) or payload:
+        conn.counters["segments_received"] += 1
+
+        if seq == conn.rcv_next:
+            conn.buffer.extend(payload)
+            conn.rcv_next += 1
+
+            if flags & etpt.FIN:
+                conn.peer_fin = True
+
+        elif seq < conn.rcv_next:
+            conn.counters["duplicates"] += 1
+
+        else:
+            conn.counters["out_of_order"] += 1
+
+        send_ack(conn)
+# ADDED
+
+
 def set_window(w):
     """The sender's window, in segments (1..1024). Called before connect."""
     global _WINDOW
@@ -48,10 +258,18 @@ def set_window(w):
     _WINDOW = int(w)
 
 
+#def listen(addr, port):
+#    """Bind a UDP socket on addr:port; return a listener."""
+#    # TODO
+#    raise NotImplementedError
+
 def listen(addr, port):
     """Bind a UDP socket on addr:port; return a listener."""
     # TODO
-    raise NotImplementedError
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind((addr, port))
+
+    return Connection(sock)
 
 
 def accept(listener):
