@@ -8,7 +8,7 @@ answer only if it is true._
 ## 1. Did you use generative AI on this assignment?
 
 - [ ] No. None of us used any generative AI tool for any part of PA2.
-- [ ] Yes, as described below.
+- [*] Yes, as described below.
 
 ## 2. Statement (the syllabus form)
 
