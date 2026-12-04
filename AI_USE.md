@@ -8,15 +8,14 @@ answer only if it is true._
 ## 1. Did you use generative AI on this assignment?
 
 - [ ] No. None of us used any generative AI tool for any part of PA2.
-- [*] Yes, as described below.
+- [x] Yes, as described below.
 
 ## 2. Statement (the syllabus form)
 
-> The author acknowledges the utilization of _[tool name]_, a language model
-> developed by _[provider]_, in the preparation of this assignment. _[Tool name]_
-> was employed in the following manner(s) within this assignment: _[for example:
-> explaining RFC 6298; reviewing my window code; debugging a timer;
-> suggesting test cases; editing DESIGN.md for clarity]_.
+> The author acknowledges the utilization of _Claude_, a language model
+> developed by Anthropic, in the preparation of this assignment. Claude
+> was employed in the following manner(s) within this assignment: idea formation,
+> learning, and assistance with logic.
 
 ## 3. Log
 
@@ -30,8 +29,7 @@ whole conversations, but keep them in case you are asked._
 
 ## 4. Where AI-produced material remains
 
-_List each file and function (or document section) that still contains code or
-text an AI tool generated, even after you edited it. If none, say none._
+ Generative AI was not used to create code during this assignment.
 
 ## 5. One thing the AI got wrong — or how you checked it
 
