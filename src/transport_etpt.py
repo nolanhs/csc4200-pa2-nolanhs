@@ -258,11 +258,6 @@ def set_window(w):
     _WINDOW = int(w)
 
 
-#def listen(addr, port):
-#    """Bind a UDP socket on addr:port; return a listener."""
-#    # TODO
-#    raise NotImplementedError
-
 def listen(addr, port):
     """Bind a UDP socket on addr:port; return a listener."""
     # TODO
@@ -275,33 +270,121 @@ def listen(addr, port):
 def accept(listener):
     """Wait for a SYN, acknowledge it, and return (conn, peer_address)."""
     # TODO
-    raise NotImplementedError
+    conn = listener
+    conn.window = _WINDOW
 
+    while True:
+        datagram, address = conn.sock.recvfrom(65536)
+        decoded = decode_segment(conn, datagram)
+
+        if decoded is None:
+            continue
+
+        flags, seq, ack, payload = decoded
+
+        if flags & etpt.SYN and seq == 0:
+            conn.peer = address
+            conn.last_received = time.monotonic()
+            conn.counters["segments_received"] += 1
+
+            send_ack(conn)
+
+            return conn, address
 
 def connect(host, port):
     """Send a SYN until it is acknowledged; return conn. Raise TransportError if
     the peer never answers."""
     # TODO
-    raise NotImplementedError
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    peer = (socket.gethostbyname(host), port)
+
+    conn = Connection(sock, peer)
+    conn.base = 0
+    conn.snd_next = 0
+
+    try:
+        send_segment(conn, etpt.SYN)
+
+        while conn.pending:
+            process_event(conn)
+
+        return conn
+
+    except Exception:
+        sock.close()
+        raise
 
 
 def send_all(conn, data):
     """Return once every byte of `data` has been acknowledged."""
     # TODO
-    raise NotImplementedError
+    offset = 0
+
+    while offset < len(data) or conn.pending:
+
+        while offset < len(data) and len(conn.pending) < conn.window:
+            payload = data[offset:offset + etpt.MAX_PAYLOAD]
+            send_segment(conn, etpt.ACK, payload)
+            offset += len(payload)
+
+        if conn.pending:
+            process_event(conn)
 
 
 def recv_exact(conn, n):
     """Return exactly n bytes. Raise ConnectionClosed(clean=...) if the peer's
     FIN arrives first."""
     # TODO
-    raise NotImplementedError
+    while len(conn.buffer) < n:
+
+        if conn.peer_fin:
+            raise ConnectionClosed(clean=len(conn.buffer) == 0)
+
+        deadline = conn.last_received + etpt.IDLE_TIMEOUT
+
+        if time.monotonic() >= deadline:
+            raise TransportError("idle timeout")
+
+        process_event(conn, deadline)
+
+    data = bytes(conn.buffer[:n])
+    del conn.buffer[:n]
+
+    return data
 
 
 def close(conn):
     """Send FIN until it is acknowledged, wait for the peer's FIN, linger, release."""
     # TODO
-    raise NotImplementedError
+    if conn.closed:
+        return
+
+    try:
+        while conn.pending:
+            process_event(conn)
+
+        send_segment(conn, etpt.FIN | etpt.ACK)
+
+        while conn.pending:
+            process_event(conn)
+
+        deadline = time.monotonic() + etpt.PEER_FIN_WAIT
+
+        while not conn.peer_fin and time.monotonic() < deadline:
+            process_event(conn, deadline)
+
+        if conn.peer_fin:
+            deadline = time.monotonic() + etpt.LINGER
+
+            while time.monotonic() < deadline:
+                process_event(conn, deadline)
+
+    except (TransportError, OSError):
+        pass
+
+    finally:
+        conn.closed = True
+        conn.sock.close()
 
 
 def stats(conn):
@@ -310,4 +393,13 @@ def stats(conn):
     segments_received, duplicates, out_of_order, checksum_failures, invalid,
     srtt_ms, rto_ms."""
     # TODO
-    raise NotImplementedError
+    result = dict(conn.counters)
+
+    if conn.srtt is None:
+        result["srtt_ms"] = 0
+    else:
+        result["srtt_ms"] = round(conn.srtt * 1000, 1)
+
+    result["rto_ms"] = round(conn.rto * 1000, 1)
+
+    return result
