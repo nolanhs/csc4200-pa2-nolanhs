@@ -24,14 +24,14 @@ places; units as named. Do not change the key names or the `etpt-facts` label:
 a script reads this block._
 
 ```etpt-facts
-profile_delay_ms:          # one-way delay d from your profile, ms
-profile_rate_kbps:         # bottleneck rate R from your profile, kbit/s
-d_trans_ms:                # transmission delay of one full segment, L/R, ms
-sw_predicted_kbps:         # predicted stop-and-wait goodput, kbit/s
-w_fill_segments:           # window that just fills the link, segments
-sw_measured_kbps:          # median goodput at W = 1, loss 0, from your CSV
-plateau_kbps:              # highest median goodput at loss 0, from your CSV
-plateau_window:            # the W at which it occurred (on a tie, the smaller W)
+profile_delay_ms: 30.00
+profile_rate_kbps: 3000.00
+d_trans_ms: 2.77
+sw_predicted_kbps: 130.50
+w_fill_segments: 22.63
+sw_measured_kbps: 126.90
+plateau_kbps: 2720.30
+plateau_window: 64
 ```
 
 ## Q1. Your segments on the wire
