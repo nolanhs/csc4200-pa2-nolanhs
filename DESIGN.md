@@ -13,10 +13,6 @@ Segments are built using the encode function in etpt.py, and are checked and par
 
 ## 3. The sender: window, timer, Go-Back-N
 
-_How the window opens and slides. When the timer starts, restarts and stops.
-What exactly happens on a timeout. What happens to an ACK that is old, repeated
-or corrupted._
-
 The window is governed by conn.window and tracked via conn.pending. The sender transmits new segments as long as len(conn.pending) is less than conn.window. When a cumulative acknowledgement arrives, all segments in conn.pending with sequence numbers less than the ack are deleted, and conn.base advances to ack. This shrinks conn.pending, freeing up space so send_all can send new segments.
 
 Timer starts in send_segment, whenever a segment is sent and conn.timer's value is currently None. The timer restarts when a timeout occurs and the unacknowledged segments are retransmitted. The timer stops when a valid ACK arrives and conn.timer = None.
