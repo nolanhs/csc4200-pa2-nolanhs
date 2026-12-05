@@ -1,7 +1,9 @@
 # PA2 — ETP-T: a Reliable Transport over UDP
 
-**Team:** _each member's full name, GitHub username and course (CSC 4200 or 5200), one per line; a student working alone lists one_
-**Language:** _C or Python_
+**Team:** 
+Nolan Schiek
+Koda Bradley
+**Language:** Python
 **Our profile:** _one-way delay ___ ms, bottleneck ___ kbit/s — the repository owner's (from `etpt_relay.py --show-profile OWNER`)_
 **Submitted commit:** _the SHA you paste into Canvas_
 
@@ -20,16 +22,16 @@ Python or gcc version you used, how to run your own tests._
 
 ## What works and what does not
 
-_Be specific and honest. Paste the `Execution: N / 30 points` and `Build and
-repository: N / 10` lines from `make check`. List any test that fails and what
-you believe the cause is. Known limitations go here, not in a footnote. An
-honest "S10 fails because ..." earns more than silence._
+Execution: 30 / 30 points
+
+Build and repository: 8 / 10
+
+Points are lost in transport seam, which are lost because socket is called by both etpt_relay.py and etpt_selfcheck.py.
 
 ## Who did what
 
-_One short paragraph or table per member: what each of you designed, wrote, tested
-and measured. Commit under your own name, so the history agrees with this. Every
-member must still be able to explain every part._
+Programming: Nolan Schiek
+Testing/Troubleshooting/Documentation: Koda Bradley
 
 ## Files
 
@@ -56,4 +58,5 @@ disclosed in full in `AI_USE.md`. The capture and measurements in `evidence/` co
 from our own programs, run by us. _Every member signs on a line of their own;
 add a line for each member._
 
-**Signed:** _full name_  **Date:** _date_
+**Signed:** Koda Bradley **Date:** 12/4/26
+**Signed:** Nolan Schiek **Date:** 12/4/26
