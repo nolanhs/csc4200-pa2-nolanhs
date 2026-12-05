@@ -11,6 +11,11 @@ _Paste the output of `python3 ~/csc4200-course/project/pa2/etpt_relay.py
 --show-profile OWNER` (the repository owner's username), the commit `make measure` recorded, and anything
 unusual about your runs._
 
+Owner: nolanhs
+One-way delay: 30 ms
+Rate: 3000 kbit/s
+Queue: 100 segments
+
 ## Facts
 
 _Fill in every value. Use your profile for the first five and your
